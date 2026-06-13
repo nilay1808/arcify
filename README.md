@@ -1,69 +1,71 @@
 # Arcify
 
-A Chrome extension that brings a couple of Arc Browser niceties to Google Chrome.
+Arcify is a small Chrome extension that brings two Arc Browser behaviors to
+Google Chrome:
 
-## Features
+- Copy the current page URL with `Cmd+Shift+C` on macOS or `Ctrl+Shift+C` on
+  Windows/Linux.
+- Open bookmarks in a new tab instead of replacing the page you are viewing.
 
-1. **Copy current URL** — press `Cmd+Shift+C` (Mac) / `Ctrl+Shift+C` (Windows/Linux)
-   to copy the URL of the current page. A small "✓ Link copied" pill appears in
-   the top-right corner and fades out, Arc-style. On pages where an overlay
-   can't be shown (`chrome://`, the Web Store, the PDF viewer), the extension
-   icon flashes a green ✓ instead — or a red ✗ if the copy failed.
-2. **Bookmarks open in a new tab** — clicking anything in the bookmarks bar (or
-   the bookmarks menu) opens it in a new tab at the end of the window and
-   switches you to it (like a Cmd+click), instead of replacing the page you're
-   on. Clicking a bookmark from an empty new tab still loads in place, like Arc.
+It is a Manifest V3 extension with no build step and no broad host permissions.
 
 ## Install
 
 1. Open `chrome://extensions`.
-2. Turn on **Developer mode** (top right).
+2. Enable **Developer mode**.
 3. Click **Load unpacked** and select this folder.
-4. **Bind the shortcut.** Chrome reserves `Cmd/Ctrl+Shift+C` for DevTools
-   "inspect element" on every platform and refuses to hand it to extensions
-   automatically, so the extension opens `chrome://extensions/shortcuts` for
-   you on first install. Find **Arcify → Copy the URL of the current page**,
-   click the field, and press `Cmd+Shift+C` (or `Ctrl+Shift+C`). Your binding
-   overrides DevTools.
-5. **Pin the icon** (puzzle piece in the toolbar → 📌 next to Arcify) so you
-   can see the ✓/✗ feedback badge.
+4. Open `chrome://extensions/shortcuts`.
+5. Find **Arcify -> Copy the URL of the current page** and bind it to
+   `Cmd+Shift+C` or `Ctrl+Shift+C`.
+6. Pin Arcify in the Chrome toolbar if you want to see fallback success/failure
+   badges.
 
-## How it works
+Chrome reserves `Cmd/Ctrl+Shift+C` for DevTools, so the shortcut has to be bound
+manually after loading the extension.
 
-- **Copy URL**: the keyboard command wakes the background service worker, which
-  reads the active tab's URL and writes it to the clipboard via a short-lived
-  offscreen document — so it works on every page, including `chrome://` pages.
-  The "Link copied" pill is then injected into the page (the keyboard command
-  grants `activeTab`, so no broad host permission is needed). Pages that don't
-  accept injected content fall back to the toolbar badge.
-- **Bookmarks in new tab**: Chrome has no "bookmark clicked" event. The
-  extension watches committed navigations for the `auto_bookmark` transition
-  type, then opens the bookmark in a new tab at the end of the window (and
-  switches to it, like a Cmd+click), while sending the original tab back to the
-  page it was on in the background.
+## Features
 
-### Known quirks
+### Copy Current URL
 
-- A normal click always navigates your current tab first — Chrome offers no way
-  to intercept it. The extension opens the new tab and moves focus to it before
-  reverting the original tab, so the revert happens off-screen; but the original
-  tab does briefly start loading the bookmark before focus jumps. After the
-  service worker has been idle (~30s) that first jump can lag a beat while the
-  worker wakes.
-- The snap-back is a real back navigation, so a page that dislikes being
-  revisited (a form-POST result, an expired one-time link) may show a
-  "Confirm Form Resubmission" prompt or an error after a bookmark click.
-- Middle-click / `Cmd`+click on a bookmark already opens a new tab; the
-  extension detects this and doesn't open a second one. Same for a folder's
-  "Open all".
-- Bookmarks clicked while on a browser page (`chrome://settings`, the
-  `chrome://bookmarks` manager, a new-tab override extension, etc.) load in
-  place — only real web pages get rescued into a new tab.
+Press the shortcut to copy the active tab's URL. On normal web pages, Arcify
+shows a small "Link copied" toast in the top-right corner. On restricted pages
+such as `chrome://` pages, the Chrome Web Store, and PDF viewer pages, Arcify
+falls back to a toolbar badge instead.
+
+### Open Bookmarks In A New Tab
+
+Clicking a bookmark from the bookmarks bar or bookmarks menu opens that bookmark
+in a new active tab at the end of the current window. The original tab is sent
+back to the page it was showing before the bookmark click.
+
+Bookmarks clicked from browser pages such as `chrome://settings`, the bookmark
+manager, or a new-tab page still load in place.
+
+## Notes
+
+- Chrome does not provide a direct "bookmark clicked" event, so Arcify detects
+  bookmark navigations after they start and then rescues them into a new tab.
+- A clicked bookmark may briefly start loading in the original tab before focus
+  moves to the new tab, especially after the extension's service worker has been
+  idle.
+- The original tab is restored with a normal back navigation. Pages that dislike
+  being revisited, such as form POST results or expired one-time links, may show
+  a browser warning or error after the bookmark click.
+- Middle-click, `Cmd`-click, and "Open all" bookmark actions already create new
+  tabs. Arcify detects those cases and avoids opening duplicates.
 
 ## Development
 
-There is no build step. The extension source files are loaded directly by Chrome.
-Icons are checked-in PNG assets with `icons/icon.svg` kept as the editable source.
+The extension source files are loaded directly by Chrome:
+
+- `manifest.json` defines the extension, permissions, command, and icons.
+- `background.js` contains the service worker and all runtime behavior.
+- `offscreen.html` and `offscreen.js` provide the short-lived clipboard writer.
+- `icons/icon.svg` is the editable icon source, with checked-in PNG sizes for
+  Chrome.
+
+After editing `background.js`, reload the extension from `chrome://extensions`.
+Changes to the offscreen document are picked up on the next copy action.
 
 Requires Chrome 116+.
 
