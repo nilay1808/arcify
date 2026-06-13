@@ -62,11 +62,8 @@ A Chrome extension that brings a couple of Arc Browser niceties to Google Chrome
 
 ## Development
 
-The icons are generated — edit `scripts/make_icons.py` and re-run:
-
-```sh
-python3 scripts/make_icons.py
-```
+There is no build step. The extension source files are loaded directly by Chrome.
+Icons are checked-in PNG assets with `icons/icon.svg` kept as the editable source.
 
 Requires Chrome 116+.
 

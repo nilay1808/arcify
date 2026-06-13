@@ -15,7 +15,7 @@ It targets Chrome 116+ and is loaded unpacked.
 There is no build, test, or lint tooling — the source files *are* the extension.
 
 - **Load/run:** `chrome://extensions` → enable Developer mode → **Load unpacked** → select this repo. After editing `background.js`, click the reload icon on the extension card (offscreen/HTML changes are picked up on next use).
-- **Regenerate icons:** `python3 scripts/make_icons.py` (pure stdlib; writes `icons/icon{16,32,48,128}.png`). Re-run only after editing the script's drawing constants.
+- **Icons:** `icons/icon{16,32,48,128}.png` are checked-in assets. `icons/icon.svg` is the editable source; there is intentionally no repo-local icon generator.
 - **The `Cmd/Ctrl+Shift+C` shortcut must be bound manually** at `chrome://extensions/shortcuts` — Chrome reserves that chord for DevTools and won't auto-assign it. The extension opens that page on first install.
 
 ## Architecture
@@ -24,7 +24,7 @@ Three runtime contexts, no bundling:
 
 - **`background.js`** — the service worker; all logic lives here. Service workers have no DOM and are killed/restarted aggressively, which drives most of the design below.
 - **`offscreen.html` + `offscreen.js`** — a short-lived offscreen document created only to perform a clipboard write, then immediately closed.
-- **`scripts/make_icons.py`** — build-time-only icon generator, unrelated to runtime.
+- **`icons/icon.svg` + `icons/icon{16,32,48,128}.png`** — checked-in icon assets, unrelated to runtime.
 
 ### Feature 1: copy URL (service worker ⇄ offscreen document)
 

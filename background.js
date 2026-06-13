@@ -260,17 +260,21 @@ async function handleCommit({ tabId, url, transitionType, transitionQualifiers }
         // the window and switch to it, *then* send the original tab back in the
         // background. Order matters — the user's view jumps straight to the new
         // tab, so they never see the original tab visibly revert. (Going back
-        // first would flash the previous page in the foreground.) Omitting
-        // `index` appends at the end of the window.
+        // first would flash the previous page in the foreground.) Chrome
+        // currently appends when `index` is omitted, but that default is not
+        // part of the documented contract; compute it explicitly.
         pendingBack.add(tabId);
         let opened = false;
         try {
-          await chrome.tabs.create({
+          const createProperties = {
             url,
             active: true,
             windowId: tab.windowId,
             openerTabId: tabId,
-          });
+          };
+          const tabs = await chrome.tabs.query({ windowId: tab.windowId }).catch(() => null);
+          if (tabs) createProperties.index = tabs.length;
+          await chrome.tabs.create(createProperties);
           opened = true;
         } catch {
           // Never lose the bookmark: open it anywhere it'll take.
@@ -285,13 +289,17 @@ async function handleCommit({ tabId, url, transitionType, transitionQualifiers }
           // prevUrl was a real page; if it somehow isn't, the bookmark still
           // lives in the new tab — just drop the pending-back marker.
           // The goBack commit (qualifier "forward_back") re-records prevUrl.
-          await chrome.tabs.goBack(tabId).catch(() => pendingBack.delete(tabId));
+          try {
+            await chrome.tabs.goBack(tabId);
+            return;
+          } catch {
+            pendingBack.delete(tabId);
+          }
         } else {
           // Couldn't open a new tab anywhere; leave the bookmark loading in the
           // original tab rather than stranding the user on the previous page.
           pendingBack.delete(tabId);
         }
-        return;
       }
     }
   }
