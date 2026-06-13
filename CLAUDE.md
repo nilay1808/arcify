@@ -32,6 +32,8 @@ The worker can't touch the clipboard (no DOM), so it spins up an offscreen docum
 
 Key invariant: copies are **serialized** through `copyChain` so closing the offscreen document after one copy never races a second copy's create/send (rapid double-press). `ensureOffscreenDocument` dedupes concurrent creation via `creatingOffscreen`.
 
+**On-page confirmation (Arc-style toast).** On success the worker injects an "✓ Link copied" pill into the top-right of the active tab via `chrome.scripting.executeScript({ func: arcifyToast })` (`showToast`). The `func` runs in the page's isolated world and builds the toast inside a **Shadow DOM** so page CSS can't interfere; it reuses a single host element keyed by id so rapid presses reset rather than stack. This needs only `scripting` + `activeTab` — the keyboard *command* grants `activeTab` for the tab on trigger, so **no `host_permissions`** and no broad install warning. `executeScript` rejects on restricted pages (`chrome://`, Web Store, PDF viewer, `file://` w/o access); the caller catches that and falls back to `flashBadge`. The badge is therefore the *fallback* path, not the normal one, and copy failures (✗) stay badge-only.
+
 ### Feature 2: bookmarks in a new tab (the `auto_bookmark` trick)
 
 Chrome exposes **no "bookmark clicked" event**. The worker watches `webNavigation.onCommitted` for `transitionType === "auto_bookmark"`, then performs a goBack-then-create dance: send the tab back to where it was and re-open the bookmark in a fresh adjacent tab. This is inherently racy, so several guards coordinate it — when changing this code, preserve all of them:
@@ -48,4 +50,4 @@ The badge (`flashBadge`) shows ✓/✗ feedback; the worker clears any stale bad
 ## Conventions
 
 - Plain ES modules-free vanilla JS, 2-space indent, heavy explanatory comments on the *why* behind each concurrency guard. Match that density — the non-obvious Chrome-API edge cases are the whole point of the comments.
-- Permissions in `manifest.json` are minimal and deliberate (`tabs`, `webNavigation`, `storage`, `offscreen`, `clipboardWrite`); adding a feature that needs a new permission means justifying it there.
+- Permissions in `manifest.json` are minimal and deliberate (`tabs`, `webNavigation`, `storage`, `offscreen`, `clipboardWrite`, `scripting`, `activeTab`); notably there are **no `host_permissions`** — the toast relies on the `activeTab` grant from the keyboard command instead, avoiding the "read/change all your data on all websites" warning. Preserve that property: adding a feature that needs a new permission means justifying it there, and reaching for broad host access should be a last resort.

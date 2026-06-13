@@ -22,7 +22,7 @@
       "128": "icons/icon128.png"
     }
   },
-  "permissions": ["tabs", "webNavigation", "storage", "offscreen", "clipboardWrite"],
+  "permissions": ["tabs", "webNavigation", "storage", "offscreen", "clipboardWrite", "scripting", "activeTab"],
   "commands": {
     "copy-current-url": {
       "suggested_key": {

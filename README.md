@@ -5,8 +5,10 @@ A Chrome extension that brings a couple of Arc Browser niceties to Google Chrome
 ## Features
 
 1. **Copy current URL** — press `Cmd+Shift+C` (Mac) / `Ctrl+Shift+C` (Windows/Linux)
-   to copy the URL of the current page. The extension icon flashes a green ✓ on
-   success, or a red ✗ if the copy failed.
+   to copy the URL of the current page. A small "✓ Link copied" pill appears in
+   the top-right corner and fades out, Arc-style. On pages where an overlay
+   can't be shown (`chrome://`, the Web Store, the PDF viewer), the extension
+   icon flashes a green ✓ instead — or a red ✗ if the copy failed.
 2. **Bookmarks open in a new tab** — clicking anything in the bookmarks bar (or
    the bookmarks menu) opens it in a new tab instead of replacing the page
    you're on. Clicking a bookmark from an empty new tab still loads in place,
@@ -31,6 +33,9 @@ A Chrome extension that brings a couple of Arc Browser niceties to Google Chrome
 - **Copy URL**: the keyboard command wakes the background service worker, which
   reads the active tab's URL and writes it to the clipboard via a short-lived
   offscreen document — so it works on every page, including `chrome://` pages.
+  The "Link copied" pill is then injected into the page (the keyboard command
+  grants `activeTab`, so no broad host permission is needed). Pages that don't
+  accept injected content fall back to the toolbar badge.
 - **Bookmarks in new tab**: Chrome has no "bookmark clicked" event. The
   extension watches committed navigations for the `auto_bookmark` transition
   type, then sends the original tab back to the page it was on and re-opens the
