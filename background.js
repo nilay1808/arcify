@@ -248,37 +248,48 @@ async function handleCommit({ tabId, url, transitionType, transitionQualifiers }
     // survives service-worker restarts.
     const prevUrl = (await chrome.storage.session.get(String(tabId)))[String(tabId)];
     if (isRealPage(prevUrl)) {
-      let tab;
-      let wentBack = false;
+      let tab = null;
       try {
         tab = await chrome.tabs.get(tabId);
-        // goBack first: if it fails there is no history, meaning this tab
-        // didn't need rescuing, and nothing has been touched yet.
-        pendingBack.add(tabId);
-        await chrome.tabs.goBack(tabId);
-        wentBack = true;
       } catch {
-        // No history to go back to, or the tab vanished: leave it be.
-        pendingBack.delete(tabId);
+        // Tab vanished mid-flight: nothing to rescue.
       }
-      if (wentBack) {
+      if (tab) {
+        // Behave like a Cmd+click: open the bookmark in a NEW tab at the end of
+        // the window and switch to it, *then* send the original tab back in the
+        // background. Order matters — the user's view jumps straight to the new
+        // tab, so they never see the original tab visibly revert. (Going back
+        // first would flash the previous page in the foreground.) Omitting
+        // `index` appends at the end of the window.
+        pendingBack.add(tabId);
+        let opened = false;
         try {
           await chrome.tabs.create({
             url,
             active: true,
-            index: tab.index + 1,
             windowId: tab.windowId,
             openerTabId: tabId,
           });
+          opened = true;
         } catch {
-          // Never lose the bookmark: open it anywhere, or — if even that
-          // fails (e.g. file:// without file access) — restore the
-          // navigation goBack just reverted so it still loads in place.
-          await chrome.tabs
+          // Never lose the bookmark: open it anywhere it'll take.
+          opened = await chrome.tabs
             .create({ url, active: true })
-            .catch(() => chrome.tabs.goForward(tabId).catch(() => {}));
+            .then(() => true)
+            .catch(() => false);
         }
-        // The goBack commit (qualifier "forward_back") re-records prevUrl.
+        if (opened) {
+          // Revert the original (now background) tab to where it was. The
+          // bookmark click added a history entry, so back is available whenever
+          // prevUrl was a real page; if it somehow isn't, the bookmark still
+          // lives in the new tab — just drop the pending-back marker.
+          // The goBack commit (qualifier "forward_back") re-records prevUrl.
+          await chrome.tabs.goBack(tabId).catch(() => pendingBack.delete(tabId));
+        } else {
+          // Couldn't open a new tab anywhere; leave the bookmark loading in the
+          // original tab rather than stranding the user on the previous page.
+          pendingBack.delete(tabId);
+        }
         return;
       }
     }

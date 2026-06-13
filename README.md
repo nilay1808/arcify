@@ -38,14 +38,18 @@ A Chrome extension that brings a couple of Arc Browser niceties to Google Chrome
   accept injected content fall back to the toolbar badge.
 - **Bookmarks in new tab**: Chrome has no "bookmark clicked" event. The
   extension watches committed navigations for the `auto_bookmark` transition
-  type, then sends the original tab back to the page it was on and re-opens the
-  bookmark in a new tab next to it.
+  type, then opens the bookmark in a new tab at the end of the window (and
+  switches to it, like a Cmd+click), while sending the original tab back to the
+  page it was on in the background.
 
 ### Known quirks
 
-- When you click a bookmark, the current tab briefly starts loading the
-  bookmark before snapping back — that's the back-navigation trick; Chrome
-  offers no way to intercept the click before it happens.
+- A normal click always navigates your current tab first — Chrome offers no way
+  to intercept it. The extension opens the new tab and moves focus to it before
+  reverting the original tab, so the revert happens off-screen; but the original
+  tab does briefly start loading the bookmark before focus jumps. After the
+  service worker has been idle (~30s) that first jump can lag a beat while the
+  worker wakes.
 - The snap-back is a real back navigation, so a page that dislikes being
   revisited (a form-POST result, an expired one-time link) may show a
   "Confirm Form Resubmission" prompt or an error after a bookmark click.

@@ -36,7 +36,7 @@ Key invariant: copies are **serialized** through `copyChain` so closing the offs
 
 ### Feature 2: bookmarks in a new tab (the `auto_bookmark` trick)
 
-Chrome exposes **no "bookmark clicked" event**. The worker watches `webNavigation.onCommitted` for `transitionType === "auto_bookmark"`, then performs a goBack-then-create dance: send the tab back to where it was and re-open the bookmark in a fresh adjacent tab. This is inherently racy, so several guards coordinate it — when changing this code, preserve all of them:
+Chrome exposes **no "bookmark clicked" event**. The worker watches `webNavigation.onCommitted` for `transitionType === "auto_bookmark"`, then emulates a Cmd+click: it **creates the new tab first** (active, appended at the end of the window) so focus jumps there immediately, **then** `goBack`s the original tab in the background so its revert is never seen in the foreground. (Creating-first is gated on `isRealPage(prevUrl)`, which implies the bookmark click added a back-history entry, so the `goBack` will succeed.) This is inherently racy, so several guards coordinate it — when changing this code, preserve all of them:
 
 - **`chrome.storage.session`** maps `tabId → last committed URL` (used as the "page to snap back to"). `session` storage is wiped on browser exit, so `seedTabUrls()` re-seeds open tabs on `onStartup` and `onInstalled`. It never overwrites what `onCommitted` records.
 - **`tabQueues`** (tabId → Promise) serializes all commit handling per tab so a second bookmark click can't interleave with the first's goBack/create.
