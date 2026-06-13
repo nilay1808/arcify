@@ -1,0 +1,51 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## What this is
+
+Arcify is a Chrome Manifest V3 extension (no framework, no build step) that brings two Arc Browser behaviors to Chrome:
+1. **Copy current URL** via a keyboard shortcut.
+2. **Bookmarks open in a new tab** instead of replacing the current page.
+
+It targets Chrome 116+ and is loaded unpacked.
+
+## Commands
+
+There is no build, test, or lint tooling — the source files *are* the extension.
+
+- **Load/run:** `chrome://extensions` → enable Developer mode → **Load unpacked** → select this repo. After editing `background.js`, click the reload icon on the extension card (offscreen/HTML changes are picked up on next use).
+- **Regenerate icons:** `python3 scripts/make_icons.py` (pure stdlib; writes `icons/icon{16,32,48,128}.png`). Re-run only after editing the script's drawing constants.
+- **The `Cmd/Ctrl+Shift+C` shortcut must be bound manually** at `chrome://extensions/shortcuts` — Chrome reserves that chord for DevTools and won't auto-assign it. The extension opens that page on first install.
+
+## Architecture
+
+Three runtime contexts, no bundling:
+
+- **`background.js`** — the service worker; all logic lives here. Service workers have no DOM and are killed/restarted aggressively, which drives most of the design below.
+- **`offscreen.html` + `offscreen.js`** — a short-lived offscreen document created only to perform a clipboard write, then immediately closed.
+- **`scripts/make_icons.py`** — build-time-only icon generator, unrelated to runtime.
+
+### Feature 1: copy URL (service worker ⇄ offscreen document)
+
+The worker can't touch the clipboard (no DOM), so it spins up an offscreen document and messages it the text. The offscreen doc uses `document.execCommand("copy")` — **not** `navigator.clipboard` — because the doc is never focused and has no user gesture; `execCommand` works there only because of the `clipboardWrite` permission. This path works on *any* page including `chrome://` and the Web Store, where content-script injection would fail.
+
+Key invariant: copies are **serialized** through `copyChain` so closing the offscreen document after one copy never races a second copy's create/send (rapid double-press). `ensureOffscreenDocument` dedupes concurrent creation via `creatingOffscreen`.
+
+### Feature 2: bookmarks in a new tab (the `auto_bookmark` trick)
+
+Chrome exposes **no "bookmark clicked" event**. The worker watches `webNavigation.onCommitted` for `transitionType === "auto_bookmark"`, then performs a goBack-then-create dance: send the tab back to where it was and re-open the bookmark in a fresh adjacent tab. This is inherently racy, so several guards coordinate it — when changing this code, preserve all of them:
+
+- **`chrome.storage.session`** maps `tabId → last committed URL` (used as the "page to snap back to"). `session` storage is wiped on browser exit, so `seedTabUrls()` re-seeds open tabs on `onStartup` and `onInstalled`. It never overwrites what `onCommitted` records.
+- **`tabQueues`** (tabId → Promise) serializes all commit handling per tab so a second bookmark click can't interleave with the first's goBack/create.
+- **`pendingBack`** (Set) tracks tabs with an issued goBack whose commit hasn't landed; if another navigation arrives first it aborted our back-nav, so we must *not* hijack (history index is unknown).
+- **`freshTabs`** (tabId → timestamp, 10s window) skips middle-click / `Cmd`+click / "Open all" bookmarks that already got their own tab.
+- **`forward_back` qualifier** distinguishes our own goBack (and genuine back/forward to a bookmark-origin page) from a real bookmark click.
+- **`isRealPage`** restricts hijacking to `http(s)/file/ftp` URLs only, so browser/NTP-override pages keep loading bookmarks in place.
+
+The badge (`flashBadge`) shows ✓/✗ feedback; the worker clears any stale badge text on startup because a restart kills the pending clear-timer.
+
+## Conventions
+
+- Plain ES modules-free vanilla JS, 2-space indent, heavy explanatory comments on the *why* behind each concurrency guard. Match that density — the non-obvious Chrome-API edge cases are the whole point of the comments.
+- Permissions in `manifest.json` are minimal and deliberate (`tabs`, `webNavigation`, `storage`, `offscreen`, `clipboardWrite`); adding a feature that needs a new permission means justifying it there.
