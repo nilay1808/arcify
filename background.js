@@ -176,8 +176,9 @@ function arcifyToast() {
 //
 // Chrome offers no "bookmark clicked" event, so we watch committed
 // navigations for the "auto_bookmark" transition type. When a bookmark
-// navigation lands in an existing tab, we send that tab back to the page it
-// was on and re-open the bookmark in a new tab next to it.
+// navigation lands in an existing tab, we open the bookmark in a new tab at the
+// end of the window and switch to it (like a Cmd+click), then send the original
+// tab back to the page it was on in the background.
 // ---------------------------------------------------------------------------
 
 // Tabs created moments ago: a middle/Cmd-clicked bookmark or a folder's

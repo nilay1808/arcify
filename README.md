@@ -10,9 +10,9 @@ A Chrome extension that brings a couple of Arc Browser niceties to Google Chrome
    can't be shown (`chrome://`, the Web Store, the PDF viewer), the extension
    icon flashes a green ✓ instead — or a red ✗ if the copy failed.
 2. **Bookmarks open in a new tab** — clicking anything in the bookmarks bar (or
-   the bookmarks menu) opens it in a new tab instead of replacing the page
-   you're on. Clicking a bookmark from an empty new tab still loads in place,
-   like Arc.
+   the bookmarks menu) opens it in a new tab at the end of the window and
+   switches you to it (like a Cmd+click), instead of replacing the page you're
+   on. Clicking a bookmark from an empty new tab still loads in place, like Arc.
 
 ## Install
 
@@ -69,3 +69,7 @@ python3 scripts/make_icons.py
 ```
 
 Requires Chrome 116+.
+
+## License
+
+[MIT](LICENSE) © Nilay Sadavarte
