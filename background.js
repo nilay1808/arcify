@@ -1,7 +1,8 @@
 // Arcify — Arc Browser niceties for Chrome.
 //
-// Feature 1: keyboard shortcut (Cmd+Shift+C) copies the current page URL.
-// Feature 2: clicking anything in the bookmarks bar opens it in a new tab.
+// Feature 1: Cmd+[ / Cmd+] switches to the previous / next tab.
+// Feature 2: Cmd+Shift+C copies the current page URL.
+// Feature 3: clicking anything in the bookmarks bar opens it in a new tab.
 
 // A service-worker restart means any pending badge-clear timer died with the
 // old worker; never leave a stale badge behind.
@@ -25,6 +26,51 @@ chrome.runtime.onStartup.addListener(() => {
   seedTabUrls();
 });
 
+// ---------------------------------------------------------------------------
+// Feature 1: previous / next tab shortcuts
+//
+// Chrome's Commands API does not accept bracket keys, so tab-shortcuts.js
+// captures the exact chords in ordinary pages and asks the worker to switch
+// tabs. Keep switches serialized per window: key repeat can enqueue another
+// message before Chrome has finished activating the first target tab.
+// ---------------------------------------------------------------------------
+
+const tabSwitchQueues = new Map(); // windowId -> Promise
+
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message?.type !== "arcify-switch-tab") return;
+
+  const windowId = sender.tab?.windowId;
+  const direction = message.direction;
+  if (windowId == null || (direction !== -1 && direction !== 1)) return;
+
+  const previous = tabSwitchQueues.get(windowId) ?? Promise.resolve();
+  const current = previous
+    .then(() => switchToAdjacentTab(windowId, direction))
+    .catch(() => false);
+  tabSwitchQueues.set(windowId, current);
+  current.then((ok) => {
+    if (tabSwitchQueues.get(windowId) === current) tabSwitchQueues.delete(windowId);
+    sendResponse({ ok });
+  });
+
+  // Keep the message channel (and service worker) alive through tabs.update.
+  return true;
+});
+
+async function switchToAdjacentTab(windowId, direction) {
+  const tabs = await chrome.tabs.query({ windowId });
+  tabs.sort((a, b) => a.index - b.index);
+  const activeIndex = tabs.findIndex((tab) => tab.active);
+  if (activeIndex === -1 || tabs.length < 2) return false;
+
+  const targetIndex = (activeIndex + direction + tabs.length) % tabs.length;
+  const targetId = tabs[targetIndex].id;
+  if (targetId == null) return false;
+  await chrome.tabs.update(targetId, { active: true });
+  return true;
+}
+
 // Record a starting URL for tabs that were already open before the extension
 // could observe their navigations. Never overwrites what onCommitted wrote.
 async function seedTabUrls() {
@@ -43,7 +89,7 @@ async function seedTabUrls() {
 }
 
 // ---------------------------------------------------------------------------
-// Feature 1: copy current URL
+// Feature 2: copy current URL
 // ---------------------------------------------------------------------------
 
 chrome.commands.onCommand.addListener(async (command) => {
@@ -172,7 +218,7 @@ function arcifyToast() {
 }
 
 // ---------------------------------------------------------------------------
-// Feature 2: bookmarks open in a new tab
+// Feature 3: bookmarks open in a new tab
 //
 // Chrome offers no "bookmark clicked" event, so we watch committed
 // navigations for the "auto_bookmark" transition type. When a bookmark

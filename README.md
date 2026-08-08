@@ -1,13 +1,16 @@
 # Arcify
 
-Arcify is a small Chrome extension that brings two Arc Browser behaviors to
+Arcify is a small Chrome extension that brings three Arc Browser behaviors to
 Google Chrome:
 
+- Switch to the previous or next tab with `Cmd+[` or `Cmd+]` on macOS.
 - Copy the current page URL with `Cmd+Shift+C` on macOS or `Ctrl+Shift+C` on
   Windows/Linux.
 - Open bookmarks in a new tab instead of replacing the page you are viewing.
 
-It is a Manifest V3 extension with no build step and no broad host permissions.
+It is a Manifest V3 extension with no build step. The tab shortcuts require
+access to ordinary pages so they can capture bracket key presses, but the
+shortcut script does not read or modify page content.
 
 ## Install
 
@@ -24,6 +27,19 @@ Chrome reserves `Cmd/Ctrl+Shift+C` for DevTools, so the shortcut has to be bound
 manually after loading the extension.
 
 ## Features
+
+### Switch Tabs With Cmd+[ / Cmd+]
+
+With the page focused, press `Cmd+[` to select the previous tab or `Cmd+]` to
+select the next one. Switching wraps around at the first and last tab.
+
+Chrome's extension command system does not support bracket keys, so Arcify
+captures these shortcuts from a small content script instead. They therefore do
+not work while the address bar is focused or on protected pages where Chrome
+does not allow extensions to run, including `chrome://` pages, the Chrome Web
+Store, and the built-in PDF viewer. On those surfaces, Chrome keeps its normal
+Back and Forward behavior. File URLs also require **Allow access to file URLs**
+to be enabled for Arcify.
 
 ### Copy Current URL
 
@@ -60,6 +76,7 @@ The extension source files are loaded directly by Chrome:
 
 - `manifest.json` defines the extension, permissions, command, and icons.
 - `background.js` contains the service worker and all runtime behavior.
+- `tab-shortcuts.js` captures `Cmd+[` / `Cmd+]` on ordinary pages.
 - `offscreen.html` and `offscreen.js` provide the short-lived clipboard writer.
 - `icons/icon.svg` is the editable icon source, with checked-in PNG sizes for
   Chrome.
